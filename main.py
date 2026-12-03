@@ -20,7 +20,7 @@ plt.style.use('bmh')
 
 selection = reactive.Value('')  # Stores name of last clicked map region (HR_NAME, Basin_Subb, or GSA_Name)
 
-#region Map layer and GDF Loading
+#region Map Layer and GDF Loading
 def get_style(feature_id):
     '''Set selected region to a dark purple.'''
     with reactive.isolate():
@@ -627,15 +627,15 @@ with ui.panel_absolute(top='20px', right='25px'):
 @reactive.event(input.about)
 def update_about_button():
     if input.about.get() % 2 == 0:
-        ui.update_action_button('about', label='ABOUT')
+        ui.update_action_button('about', label=ui.span('ABOUT'))
     else:
-        ui.update_action_button('about', label='BACK')
+        ui.update_action_button('about', label=ui.span('\u00A0BACK\u00A0\u00A0'))
 
 # Main Application
 with ui.panel_conditional('input.about % 2 === 0'):
     with ui.layout_columns(col_widths=[4, 8]):
         with ui.layout_columns(col_widths=[12, 12]):
-            # region Map Control Stuff
+            #region Map Control Stuff
             with ui.card():
                 with ui.layout_columns(col_widths=[6, 6, 12]):
                     # User input for region boundary type to use
@@ -659,7 +659,7 @@ with ui.panel_conditional('input.about % 2 === 0'):
                             'PR': 'Precipitation (PR)',
                             'Net ET': 'Net ET (ET - PR)',
                         },
-                        selected='ET'  # Default to ET
+                        selected='Net ET'  # Default to Net ET
                     )
 
                     # Toggle for highlighting critically overdrafted subbasins
@@ -1001,6 +1001,7 @@ with ui.panel_conditional('input.about % 2 === 0'):
                             else:
                                 return get_crop_calculator_comparison(selection_type, selection(), current_crop, target_crops, acres, display_relative, value_type, 'Dry')
 
+
             with ui.nav_panel('Regional Distribution'):
                 @render.plot
                 def annual_dist_plot():
@@ -1016,4 +1017,64 @@ with ui.panel_conditional('input.about % 2 === 0'):
 
 # About Page
 with ui.panel_conditional('input.about % 2 != 0'):
-    pass
+    with ui.layout_columns(col_widths=(12, 12), fill=True):
+        with ui.h1(style="text-align: center"):
+            'About This Application'
+
+        with ui.accordion(open=False):
+            with ui.accordion_panel(ui.h4('Background'), value='background', style='white-space: pre-wrap;'):
+                textwrap.dedent('''\
+                    The Sustainable Groundwater Management Act (SGMA), enacted in 2014, requires Groundwater Sustainability Agencies (GSAs) across California to develop and implement Groundwater Sustainability Plans that bring overdrafted basins into balance by 2040. To support achieving sustainability, the California Department of Conservation created the Multibenefit Land Repurposing Program to strategically reduce reliance on groundwater. As farmers, communities, and GSAs evaluate land-repurposing and other strategies for balancing groundwater resources, accessible information on crop water consumptive use is needed to identify best land use alternatives that meet local water constraints.
+                
+                    This web application enables users to explore summarized consumptive water-use data across California GSAs, groundwater subbasins, and hydrologic regions. The application provides direct access to estimates of consumptive water use, calculated as evapotranspiration (ET) minus precipitation.  Users can compare net consumptive water use for a selected crop and acreage with alternative crop-acreage combinations across wet, dry, and normal years for any GSA, sub-basin, or hydrologic region.
+                ''')
+        
+            with ui.accordion_panel(ui.h4('Data Sources'), value='data_sources', style='white-space: pre-wrap;'):
+                textwrap.dedent('''\
+                    Consumptive water use (Net ET) is calculated as ET minus precipitation.
+                      - ET data is retrieved from OpenET, formatted as monthly ET depth by field in millimeters from 2018 to 2024. Missing ET values are filled by multiplying the reference ET (ETo) by the "fraction of ETo" (ET / ETo) of the nearest previous ET value. 
+                      - The application uses gridMET for precipitation data, formatted as monthly precipitation depth by field in millimeters from 2018 to 2024.
+
+                    Crop types for each field are from the California Department of Water Resources Statewide Crop Mapping database (LandIQ), where a field's crop for any given year is the most common crop type in the field boundaries.
+                    The "Cropland Data Layer" (CDL) from the USDA National Agriculture Statistics Service is used to help convert LandIQ codes to standard crop names.
+
+                    Field boundaries are retrieved from the OpenET geodatabase.
+                    Hydrologic regions boundaries are a filtered subset from the California Department of Water Resources "i03 Hydrologic Regions" dataset.
+                    Groundwater subbasin boundaries are a filtered subset from the California Department of Water Resources "i08 B118 CA GroundwaterBasins" dataset.
+                    Overdrafted groundwater subbasin boundaries are a filtered subset from the California Department of Water Resources "i08 CriticallyOverdraftedBasins" dataset.
+                    GSA boundaries are a filtered subset from the California Department of Water Resources "i03 Groundwater Sustainability Agencies" dataset.
+                ''')
+        
+            with ui.accordion_panel(ui.h4('Data Processing'), value='data_processing', style='white-space: pre-wrap;'):
+                textwrap.dedent('''\
+                    Original geographic boundaries shown on the map feature regions outside the scope of the application.
+                      - Subbasins are filtered to only include regions in the Sacramento Valley, San Joaquin Valley, and Central Coast.
+                      - Hydrologic region, GSA, and field boundaries are all clipped using the subbasin boundaries.
+                      - Any region that doesn't contain a representative point of at least one field is dropped.
+
+                    The field ET and precipitation data is retrieved as monthly totals (in millimeters).
+                      - Fields with no matching ETo (reference ET) data are dropped.
+                      - Missing ET values are filled by multiplying the last available "fraction of ETo" (ET / ETo) by the current ETo.
+                      - Units are converted from millimeters to acre feet per acre.
+                      - Monthly data is aggregated by water year to make water-yearly data.
+                      - Net ET is calculated by subtracting the precipitation from the ET at all points.
+
+                    For each year, all LandIQ codes are mapped to CDL codes, which are then mapped to crop names.
+                      - Fields with two crops for a given water year are stored separated by a dash.
+                      - Empty crop data, denoted by "****" in CDL codes, are filtered out.
+                      - For 2024, crop names are mapped to crop "categories" (perennial or annual).
+
+                    The data is then processed into concise summaries for use in the application.
+                      - Fields with no crop data in 2024, no crop data for all years, or contain "Flowers, nursery and Christmas Tree Farms" or "Greenhouse" crops are filtered out.
+                      - Water years are classified as "Wet", "Average", or "Dry" based on precipitation data at the hydrologic region scale.
+                      - An "overall summary" contains field data aggregated by region and water year, providing weighted sums of field data (by acreage) and total acres for the region.
+                      - An "overall crop summary" contains similar data to the overall summary, but is also aggregated by crop type.
+                      - A "boxplot summary" contains field data aggregated by region and water year classification, providing statistical values necessary for efficiently drawing boxplots.
+                      - A "crop acreage summary" contains a value for each crop in each region, representing the average percentage of the region's total acreage the crop accounted for across all years.
+                ''')
+        
+            with ui.accordion_panel(ui.h4('Credits'), value='credits', style='white-space: pre-wrap;'):
+                textwrap.dedent('''\
+                    Developed by Matthew Davis, Jose Rodriguez, and AJ Purdy.
+                ''')
+                
