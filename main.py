@@ -20,6 +20,10 @@ plt.style.use('bmh')
 
 selection = reactive.Value('')  # Stores name of last clicked map region (HR_NAME, Basin_Subb, or GSA_Name)
 
+# The bridge table contains crosswalk information, including the acreage, hydrologic region, subbasin, gsa, and annual crop types for each field
+bridge_path = Path(__file__).resolve().parent / 'bridge_table.csv'
+bridge = pd.read_csv(bridge_path)
+
 #region Map Layer and GDF Loading
 def get_style(feature_id):
     '''Set selected region to a dark purple.'''
@@ -105,6 +109,10 @@ gsa_path = Path(__file__).resolve().parent / 'geodata' / 'groundwater_sustainabi
 with open(gsa_path, 'r') as f:
     gsa_regions = json.load(f)
 
+# Remove GSAs with no fields
+valid_gsa_ids = list(bridge['GSA_ID'].unique())
+gsa_regions['features'] = [gsa for gsa in gsa_regions['features'] if gsa['properties']['GSA_ID'] in valid_gsa_ids]
+
 gsa_layer = GeoJSON(
     data=gsa_regions,
     style_callback=get_gsa_style,
@@ -162,9 +170,6 @@ gsa_crop_coverage = pd.read_csv(gsa_crop_coverage_path)
 # endregion
 
 
-# The bridge table contains crosswalk information, including the acreage, hydrologic region, subbasin, gsa, and annual crop types for each field
-bridge_path = Path(__file__).resolve().parent / 'bridge_table.csv'
-bridge = pd.read_csv(bridge_path)
 
 def empty_plot(message: str = 'Please select a region...'):
     '''Displays a message in place of an actual plot.'''
@@ -667,7 +672,7 @@ with ui.panel_conditional('input.about % 2 === 0'):  # Input button is, for some
                     )
             # endregion
 
-
+            
             #region Map Stuff
             with ui.card(full_screen=True, fill=True):
                 # Create a map centered on California
@@ -1034,7 +1039,7 @@ with ui.panel_conditional('input.about % 2 != 0'):
                 
                     This web application enables users to explore summarized consumptive water-use data across California GSAs, groundwater subbasins, and hydrologic regions. The application provides direct access to estimates of consumptive water use, calculated as evapotranspiration (ET) minus precipitation.  Users can compare net consumptive water use for a selected crop and acreage with alternative crop-acreage combinations across wet, dry, and normal years for any GSA, sub-basin, or hydrologic region.
                 ''')
-        
+            
             with ui.accordion_panel(ui.h4('Data Sources'), value='data_sources', style='white-space: pre-wrap;'):
                 textwrap.dedent('''\
                     Consumptive water use (Net ET) is calculated as ET minus precipitation.
