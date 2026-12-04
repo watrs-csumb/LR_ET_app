@@ -13,29 +13,29 @@ ee.Initialize(project=project_id)
 
 START_YEAR = 2018
 END_YEAR = 2024
+DEFAULT_CROP = 0
 
-# Hydrologic Regions
+#region Load GeoJSONs
 hydrologic_path = Path(__file__).resolve().parent.parent / 'geodata' / 'hydrologic_regions.geojson'
 hydrologic_gdf = gpd.read_file(hydrologic_path)
 
-# Subbasins
 subbasin_path = Path(__file__).resolve().parent.parent / 'geodata' / 'subbasins.geojson'
 subbasin_gdf = gpd.read_file(subbasin_path)
 
-# Overdrafted Subbasins
 overdrafted_path = Path(__file__).resolve().parent.parent / 'geodata' / 'overdrafted_subbasins.geojson'
 overdrafted_gdf = gpd.read_file(overdrafted_path)
 
-# GSAs
 gsa_path = Path(__file__).resolve().parent.parent / 'geodata' / 'groundwater_sustainability_agencies.geojson'
 gsa_gdf = gpd.read_file(gsa_path)
 gsa_gdf.drop(columns=['Basin_Name', 'Basin_Numb', 'Basin_Su_1'], inplace=True)
+#endregion
 
-# LandIQ crop code to name conversion stuff
 def set_default_mode(feature):
+    '''Calculate mode, but use DEFAULT_CROP as a default value.'''
     mode_value = feature.get('mode')
-    default_value = ee.Algorithms.If(mode_value, mode_value, 0)
+    default_value = ee.Algorithms.If(mode_value, mode_value, DEFAULT_CROP)
     return feature.set('mode', default_value)
+
 
 cropland_name_path = Path(__file__).resolve().parent.parent / 'geodata' / 'crop_translations' / 'cropland_to_name.csv'
 cropland_to_name = pd.read_csv(cropland_name_path).set_index('code')['cadwr_crop'].to_dict()
@@ -51,6 +51,8 @@ crop_to_category = {}
 
 for year in range(START_YEAR, END_YEAR + 1):
     landiq_conversion_path = Path(__file__).resolve().parent.parent / 'geodata' / 'crop_translations' / f'landiq_conversion_{year}.csv'
+
+    # Only build conversion if it doesn't exist
     if landiq_conversion_path.is_file():
         conversion = pd.read_csv(landiq_conversion_path).set_index('landiq_code')['crop_name'].to_dict()
         landiq_conversions[year] = conversion
@@ -210,10 +212,3 @@ field_points[[
     'crop_2018', 'crop_2019', 'crop_2020', 'crop_2021', 'crop_2022', 'crop_2023', 'crop_2024', 'category_2024'
 ]].to_csv(path, index=False)
 print('Done')
-
-
-# Filter out fields less than 5 acres
-# Filter out fields that have no crop ids
-# By crop, default to top 5, have crops that have at least 2% of acerage of region
-# LandIQ 2024 field boundaries
-# filter out no 2024 crops, aggregate to compare to AJ's repo

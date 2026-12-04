@@ -231,7 +231,7 @@ def outlier_design(total_count):
     }
 
 def get_annual_dist(selection_type: str, region: str, value: str = 'ET'):
-    if selection() != '':
+    if selection.get() != '':
         if value == 'ET':
             dataset = 'ensemble'
         elif value == 'PR':
@@ -242,10 +242,10 @@ def get_annual_dist(selection_type: str, region: str, value: str = 'ET'):
         if selection_type == 'i03':
             boxplots = hydrologic_boxplot[(hydrologic_boxplot['HR_NAME'] == region) & (hydrologic_boxplot['dataset'] == dataset)]
         elif selection_type == 'i08':
-            code = get_data(selection_type=input.selection_type.get(), region=selection(), data='id')
+            code = get_data(selection_type=input.selection_type.get(), region=selection.get(), data='id')
             boxplots = subbasin_boxplot[(subbasin_boxplot['Basin_Subb'] == code) & (subbasin_boxplot['dataset'] == dataset)]
         elif selection_type == 'gsa':
-            code = int(get_data(selection_type=input.selection_type.get(), region=selection(), data='id'))
+            code = int(get_data(selection_type=input.selection_type.get(), region=selection.get(), data='id'))
             boxplots = gsa_boxplot[(gsa_boxplot['GSA_ID'] == code) & (gsa_boxplot['dataset'] == dataset)]
 
         stats = []
@@ -286,18 +286,18 @@ def get_annual_dist(selection_type: str, region: str, value: str = 'ET'):
         return empty_plot()
 
 def get_annual_totals(selection_type: str, region: str, value: str = 'ET'):
-    if selection() != '':
+    if selection.get() != '':
         if selection_type == 'i03':
             summary = hydrologic_summary[hydrologic_summary['HR_NAME'] == region]
             summary['total'] = summary['SUM'] / 1000000
             unit = 'millions of'
         elif selection_type == 'i08':
-            code = get_data(selection_type=input.selection_type.get(), region=selection(), data='id')
+            code = get_data(selection_type=input.selection_type.get(), region=selection.get(), data='id')
             summary = subbasin_summary[subbasin_summary['Basin_Subb'] == code]
             summary['total'] = summary['SUM'] / 1000000
             unit = 'millions of'
         elif selection_type == 'gsa':
-            code = int(get_data(selection_type=input.selection_type.get(), region=selection(), data='id'))
+            code = int(get_data(selection_type=input.selection_type.get(), region=selection.get(), data='id'))
             summary = gsa_summary[gsa_summary['GSA_ID'] == code]
             summary['total'] = summary['SUM'] / 1000
             unit = 'thousands of'
@@ -340,14 +340,14 @@ def get_annual_totals(selection_type: str, region: str, value: str = 'ET'):
         return empty_plot()
 
 def get_avg(selection_type: str, region: str, value: str = 'ET'):
-    if selection() != '':
+    if selection.get() != '':
         if selection_type == 'i03':
             summary = hydrologic_summary[hydrologic_summary['HR_NAME'] == region]
         elif selection_type == 'i08':
-            code = get_data(selection_type=input.selection_type.get(), region=selection(), data='id')
+            code = get_data(selection_type=input.selection_type.get(), region=selection.get(), data='id')
             summary = subbasin_summary[subbasin_summary['Basin_Subb'] == code]
         elif selection_type == 'gsa':
-            code = int(get_data(selection_type=input.selection_type.get(), region=selection(), data='id'))
+            code = int(get_data(selection_type=input.selection_type.get(), region=selection.get(), data='id'))
             summary = gsa_summary[gsa_summary['GSA_ID'] == code]
 
         if value == 'ET':
@@ -364,7 +364,7 @@ def select_crops(selection_type: str, region: str, value: str = 'ET', crop_displ
     '''
         Return list of 10 crops based on provided setting in a specified region across water years 2018 - 2024
     '''
-    if selection() != '':
+    if selection.get() != '':
         if crop_display_setting == 'custom':
             return ['custom']
 
@@ -386,7 +386,7 @@ def select_crops(selection_type: str, region: str, value: str = 'ET', crop_displ
                 (hydrologic_crop_summary['water_year_class'] == 'all') & (hydrologic_crop_summary['crop'].isin(valid_crops))
             ]
         elif selection_type == 'i08':
-            code = get_data(selection_type=input.selection_type.get(), region=selection(), data='id')
+            code = get_data(selection_type=input.selection_type.get(), region=selection.get(), data='id')
             selected_region = bridge[bridge['Basin_Subb'] == code]
             valid_crops = subbasin_crop_coverage[
                 (subbasin_crop_coverage['Basin_Subb'] == code) & 
@@ -397,7 +397,7 @@ def select_crops(selection_type: str, region: str, value: str = 'ET', crop_displ
                 (subbasin_crop_summary['water_year_class'] == 'all') & (subbasin_crop_summary['crop'].isin(valid_crops))
             ]
         elif selection_type == 'gsa':
-            code = int(get_data(selection_type=input.selection_type.get(), region=selection(), data='id'))
+            code = int(get_data(selection_type=input.selection_type.get(), region=selection.get(), data='id'))
             selected_region = bridge[bridge['GSA_ID'] == code]
             valid_crops = gsa_crop_coverage[
                 (gsa_crop_coverage['GSA_ID'] == code) & 
@@ -425,27 +425,24 @@ def select_crops(selection_type: str, region: str, value: str = 'ET', crop_displ
         return []
 
 def get_crops_for_selectize(selection_type: str, region: str) -> dict[str, str]:
-    if selection() != '':
-        if selection_type == 'i03':   #TODO: Working on getting the selectize to only use valid crops (ones with enough coverage)
+    if selection.get() != '':
+        if selection_type == 'i03':
             crops = hydrologic_crop_coverage[
                 (hydrologic_crop_coverage['HR_NAME'] == region) & 
                 (hydrologic_crop_coverage['avg_perc'] >= MIN_AVG_CROP_COVERAGE_PERC)
             ]['crop'].sort_values().unique()
-            # crops = hydrologic_crop_summary[hydrologic_crop_summary['HR_NAME'] == region]['crop'].sort_values().unique()
         if selection_type == 'i08':
-            code = get_data(selection_type=input.selection_type.get(), region=selection(), data='id')
+            code = get_data(selection_type=input.selection_type.get(), region=selection.get(), data='id')
             crops = subbasin_crop_coverage[
                 (subbasin_crop_coverage['Basin_Subb'] == code) & 
                 (subbasin_crop_coverage['avg_perc'] >= MIN_AVG_CROP_COVERAGE_PERC)
             ]['crop'].sort_values().unique()
-            # crops = subbasin_crop_summary[subbasin_crop_summary['Basin_Subb'] == code]['crop'].sort_values().unique()
         elif selection_type == 'gsa':
-            code = int(get_data(selection_type=input.selection_type.get(), region=selection(), data='id'))
+            code = int(get_data(selection_type=input.selection_type.get(), region=selection.get(), data='id'))
             crops = gsa_crop_coverage[
                 (gsa_crop_coverage['GSA_ID'] == code) & 
                 (gsa_crop_coverage['avg_perc'] >= MIN_AVG_CROP_COVERAGE_PERC)
             ]['crop'].sort_values().unique()
-            # crops = gsa_crop_summary[gsa_crop_summary['GSA_ID'] == code]['crop'].sort_values().unique()
 
         all_crops = {crop: crop for crop in crops}
         return all_crops
@@ -453,14 +450,14 @@ def get_crops_for_selectize(selection_type: str, region: str) -> dict[str, str]:
         return {}
 
 def get_crop_comparison(selection_type: str, region: str, crops: list[str], value: str = 'ET'):
-    if selection() != '':
+    if selection.get() != '':
         if selection_type == 'i03':
             summary = hydrologic_crop_summary[(hydrologic_crop_summary['HR_NAME'] == region) & (hydrologic_crop_summary['crop'].isin(crops)) & (hydrologic_crop_summary['water_year_class'] == 'all')]
         if selection_type == 'i08':
-            code = get_data(selection_type=input.selection_type.get(), region=selection(), data='id')
+            code = get_data(selection_type=input.selection_type.get(), region=selection.get(), data='id')
             summary = subbasin_crop_summary[(subbasin_crop_summary['Basin_Subb'] == code) & (subbasin_crop_summary['crop'].isin(crops)) & (subbasin_crop_summary['water_year_class'] == 'all')]
         elif selection_type == 'gsa':
-            code = int(get_data(selection_type=input.selection_type.get(), region=selection(), data='id'))
+            code = int(get_data(selection_type=input.selection_type.get(), region=selection.get(), data='id'))
             summary = gsa_crop_summary[(gsa_crop_summary['GSA_ID'] == code) & (gsa_crop_summary['crop'].isin(crops)) & (gsa_crop_summary['water_year_class'] == 'all')]
         
         if value == 'ET':
@@ -486,7 +483,7 @@ def get_crop_comparison(selection_type: str, region: str, crops: list[str], valu
         return empty_plot()
 
 def get_crop_calculator_comparison(selection_type: str, region: str, curr_crop: str, target_crops: list[str], acreage: float, display_relative: str, value: str = 'ET', water_year_class: str = 'all'):
-    if selection() != '':
+    if selection.get() != '':
         if value == 'PR':
             return empty_plot('Calculator not available for precipitation data.')
 
@@ -495,10 +492,10 @@ def get_crop_calculator_comparison(selection_type: str, region: str, curr_crop: 
         if selection_type == 'i03':
             summary = hydrologic_crop_summary[(hydrologic_crop_summary['HR_NAME'] == region) & (hydrologic_crop_summary['crop'].isin(all_crops)) & (hydrologic_crop_summary['water_year_class'] == water_year_class)]
         if selection_type == 'i08':
-            code = get_data(selection_type=input.selection_type.get(), region=selection(), data='id')
+            code = get_data(selection_type=input.selection_type.get(), region=selection.get(), data='id')
             summary = subbasin_crop_summary[(subbasin_crop_summary['Basin_Subb'] == code) & (subbasin_crop_summary['crop'].isin(all_crops)) & (subbasin_crop_summary['water_year_class'] == water_year_class)]
         elif selection_type == 'gsa':
-            code = int(get_data(selection_type=input.selection_type.get(), region=selection(), data='id'))
+            code = int(get_data(selection_type=input.selection_type.get(), region=selection.get(), data='id'))
             summary = gsa_crop_summary[(gsa_crop_summary['GSA_ID'] == code) & (gsa_crop_summary['crop'].isin(all_crops)) & (gsa_crop_summary['water_year_class'] == water_year_class)]
 
         # Multiply by acreage to get depth
@@ -521,7 +518,7 @@ def get_crop_calculator_comparison(selection_type: str, region: str, curr_crop: 
             target_summary = summary[summary['crop'] != curr_crop].groupby('crop')['estimated_acre_ft'].mean() - current_estimated
             sorted_summary = target_summary.sort_values(ascending=False)
 
-            colors = ['C1' if val > 0 else 'C0' for val in sorted_summary.values]
+            colors = ['C1' if val > 0 else 'C0' for val in sorted_summary.values]  # red for worse than current, blue for better
             sorted_summary.plot.barh(color=colors, legend=False, ax=ax)
             
             ax.axvline(x=0, linestyle='--', color='black', label=f'current: {current_estimated:.2f}')
@@ -533,9 +530,9 @@ def get_crop_calculator_comparison(selection_type: str, region: str, curr_crop: 
             sorted_summary = summary.groupby('crop')['estimated_acre_ft'].mean().sort_values(ascending=False)
 
             colors = [
-                'C1' if val > current_estimated else
-                'black' if val == current_estimated else 
-                'C0' for val in sorted_summary.values
+                'C1' if val > current_estimated else      # red for worse than current
+                'black' if val == current_estimated else  # black for current
+                'C0' for val in sorted_summary.values     # blue for better than current
             ]
             sorted_summary.plot.barh(color=colors, legend=False, ax=ax)
             
@@ -561,14 +558,14 @@ def get_crop_calculator_comparison(selection_type: str, region: str, curr_crop: 
         return empty_plot()
 
 def get_avg_acreage(selection_type: str, region: str, category: str = 'all'):
-    if selection() != '':
+    if selection.get() != '':
         if selection_type == 'i03':
             regions = bridge[bridge['HR_NAME'] == region]
         if selection_type == 'i08':
-            code = get_data(selection_type=input.selection_type.get(), region=selection(), data='id')
+            code = get_data(selection_type=input.selection_type.get(), region=selection.get(), data='id')
             regions = bridge[bridge['Basin_Subb'] == code]
         elif selection_type == 'gsa':
-            code = int(get_data(selection_type=input.selection_type.get(), region=selection(), data='id'))
+            code = int(get_data(selection_type=input.selection_type.get(), region=selection.get(), data='id'))
             regions = bridge[bridge['GSA_ID'] == code]
 
         total_acres = regions['ACRES'].sum()
@@ -585,14 +582,14 @@ def get_avg_acreage(selection_type: str, region: str, category: str = 'all'):
             raise ValueError('If specifying a category for acreage calculation, must be either "perennial" or "annual".')
 
 def get_field_count(selection_type: str, region: str):
-    if selection() != '':
+    if selection.get() != '':
         if selection_type == 'i03':
             return bridge[bridge['HR_NAME'] == region].shape[0]
         if selection_type == 'i08':
-            code = get_data(selection_type=input.selection_type.get(), region=selection(), data='id')
+            code = get_data(selection_type=input.selection_type.get(), region=selection.get(), data='id')
             return bridge[bridge['Basin_Subb'] == code].shape[0]
         elif selection_type == 'gsa':
-            code = int(get_data(selection_type=input.selection_type.get(), region=selection(), data='id'))
+            code = int(get_data(selection_type=input.selection_type.get(), region=selection.get(), data='id'))
             return bridge[bridge['GSA_ID'] == code].shape[0]
 
 ui.tags.style('.bslib-value-box .value-box-value { font-size:20px !important; }')
@@ -632,7 +629,7 @@ def update_about_button():
         ui.update_action_button('about', label=ui.span('\u00A0BACK\u00A0\u00A0'))
 
 # Main Application
-with ui.panel_conditional('input.about % 2 === 0'):
+with ui.panel_conditional('input.about % 2 === 0'):  # Input button is, for some reason, an incrementing counter and not a toggled boolean
     with ui.layout_columns(col_widths=[4, 8]):
         with ui.layout_columns(col_widths=[12, 12]):
             #region Map Control Stuff
@@ -679,7 +676,6 @@ with ui.panel_conditional('input.about % 2 === 0'):
                 def map_click(**kwargs):
                     '''Handle a map click by storing the'''
                     if kwargs.get('type') == 'click':
-                        print(kwargs)
                         # Get click coordinates for determining the region clicked in
                         coords = kwargs.get('coordinates')
                         point = Point(coords[1], coords[0])
@@ -701,11 +697,8 @@ with ui.panel_conditional('input.about % 2 === 0'):
                             selection.set('')
                         
                         # Refresh styles to visually update which region is selected
-                        # if selection_type == 'i03':
                         hydrologic_layer._update_data(None)
-                        # elif selection_type == 'i08':
                         subbasin_layer._update_data(None)
-                        # elif selection_type == 'gsa':
                         gsa_layer._update_data(None)
 
                 # Assign the click handler to the map's interaction response
@@ -713,7 +706,6 @@ with ui.panel_conditional('input.about % 2 === 0'):
 
                 @render_widget
                 def map():
-                    # m.add(subbasin_layer)  # Starting with subbasin layer as default
                     return m     
 
                 # Update which boundaries are shown when the input value changes. Also, reset selection since the selected region will no longer be shown
@@ -771,38 +763,52 @@ with ui.panel_conditional('input.about % 2 === 0'):
                     with ui.card_body():
                         @render.text
                         def name_output():
-                            # TODO: Formatting
-                            return f'Region: {selection()}'
+                            selection_type = input.selection_type.get()
+
+                            if selection.get() != '':
+                                if selection_type == 'i03':
+                                    return f'Hydrologic Region: {selection.get()}'
+                                elif selection_type == 'i08':
+                                    return f'Subbasin: {selection.get().split(' - ')[-1]}'
+                                elif selection_type == 'gsa':
+                                    return f'GSA: {selection.get()}'
+                            else:
+                                if selection_type == 'i03':
+                                    return f'Hydrologic Region: '
+                                elif selection_type == 'i08':
+                                    return f'Subbasin: '
+                                elif selection_type == 'gsa':
+                                    return f'GSA: '
                         
                         @render.text
                         def field_count_total_acreage_output():
-                            if selection() == '':
+                            if selection.get() == '':
                                 return f'Total Acreage:                     Field Count:     '
                                 
                             selection_type = input.selection_type.get()
-                            count = get_field_count(selection_type, selection())
-                            total_acreage = get_avg_acreage(selection_type, selection())
+                            count = get_field_count(selection_type, selection.get())
+                            total_acreage = get_avg_acreage(selection_type, selection.get())
                             return f'Total Acreage: {total_acreage:.2f} acres       Field Count: {count}'
 
                         @render.text
                         def perennial_annual_acreage_output():
-                            if selection() == '':
+                            if selection.get() == '':
                                 return f'Perennial:  XX %                   Annual  XX %                   Fallow  XX %'
                             
                             selection_type = input.selection_type.get()
-                            perennial_acreage = get_avg_acreage(selection_type, selection(), 'perennial')
-                            annual_acreage = get_avg_acreage(selection_type, selection(), 'annual')
-                            fallow_acreage = get_avg_acreage(selection_type, selection(), 'fallow')
+                            perennial_acreage = get_avg_acreage(selection_type, selection.get(), 'perennial')
+                            annual_acreage = get_avg_acreage(selection_type, selection.get(), 'annual')
+                            fallow_acreage = get_avg_acreage(selection_type, selection.get(), 'fallow')
                             return f'Perennial: {perennial_acreage:.2f}%                  Annual {annual_acreage:.2f}%                  Fallow {fallow_acreage:.2f}%'
 
                         @render.text
                         def mean_output():
-                            if selection() == '':
+                            if selection.get() == '':
                                 return f'Weighted Mean Field {input.value_type.get()}:'
                                 
                             selection_type = input.selection_type.get()
                             value_type = input.value_type.get()
-                            avg = get_avg(selection_type, selection(), value_type)
+                            avg = get_avg(selection_type, selection.get(), value_type)
                             return f'Weighted Mean Field {input.value_type.get()}: {avg:.2f} acre-ft'
             #endregion
 
@@ -829,8 +835,8 @@ with ui.panel_conditional('input.about % 2 === 0'):
                             selection_type = input.selection_type.get()
                             crop_display_setting = input.crop_display_setting.get()
 
-                            crops = select_crops(selection_type, selection(), value_type, crop_display_setting)
-                            return get_crop_comparison(selection_type, selection(), crops, value_type)
+                            crops = select_crops(selection_type, selection.get(), value_type, crop_display_setting)
+                            return get_crop_comparison(selection_type, selection.get(), crops, value_type)
 
 
             with ui.nav_panel('Water Savings Calculator'):
@@ -840,7 +846,7 @@ with ui.panel_conditional('input.about % 2 === 0'):
                             'Region (selected from map):'
                             @render.text
                             def calc_region_display():
-                                return f'{selection()}'
+                                return f'{selection.get()}'
 
                         ui.input_numeric(
                             'calc_acreage',
@@ -871,7 +877,7 @@ with ui.panel_conditional('input.about % 2 === 0'):
                     @reactive.effect
                     @reactive.event(input.selection_type, selection)
                     def current_and_target_crop_selection():
-                        new_choices = get_crops_for_selectize(input.selection_type.get(), selection())
+                        new_choices = get_crops_for_selectize(input.selection_type.get(), selection.get())
 
                         old_current = input.current_crop.get()
                         if old_current not in new_choices:
@@ -889,7 +895,7 @@ with ui.panel_conditional('input.about % 2 === 0'):
                     @reactive.effect
                     @reactive.event(input.current_crop)
                     def remove_current_crop_from_target_options():
-                        current_choices = get_crops_for_selectize(input.selection_type.get(), selection())
+                        current_choices = get_crops_for_selectize(input.selection_type.get(), selection.get())
 
                         current_crop = input.current_crop.get()
                         if(current_crop != ''):
@@ -930,14 +936,14 @@ with ui.panel_conditional('input.about % 2 === 0'):
                             target_crops = list(input.target_crops.get())
                             acres = input.calc_acreage.get()
 
-                            if selection() == '':
+                            if selection.get() == '':
                                 return empty_plot()
                             elif len(target_crops) == 0:
                                 return empty_plot('Please select crops to compare (max 9)...')
                             elif len(target_crops) > 9:
                                 return empty_plot('More than 9 comparison crops selected...')
                             else:
-                                return get_crop_calculator_comparison(selection_type, selection(), current_crop, target_crops, acres, display_relative, value_type, 'all')
+                                return get_crop_calculator_comparison(selection_type, selection.get(), current_crop, target_crops, acres, display_relative, value_type, 'all')
 
                     
                     with ui.nav_panel('Wet Years'):
@@ -951,14 +957,14 @@ with ui.panel_conditional('input.about % 2 === 0'):
                             target_crops = list(input.target_crops.get())
                             acres = input.calc_acreage.get()
 
-                            if selection() == '':
+                            if selection.get() == '':
                                 return empty_plot()
                             elif len(target_crops) == 0:
                                 return empty_plot('Please select crops to compare (max 9)...')
                             elif len(target_crops) > 9:
                                 return empty_plot('More than 9 comparison crops selected...')
                             else:
-                                return get_crop_calculator_comparison(selection_type, selection(), current_crop, target_crops, acres, display_relative, value_type, 'Wet')
+                                return get_crop_calculator_comparison(selection_type, selection.get(), current_crop, target_crops, acres, display_relative, value_type, 'Wet')
 
                     
                     with ui.nav_panel('Average Years'):
@@ -972,14 +978,14 @@ with ui.panel_conditional('input.about % 2 === 0'):
                             target_crops = list(input.target_crops.get())
                             acres = input.calc_acreage.get()
 
-                            if selection() == '':
+                            if selection.get() == '':
                                 return empty_plot()
                             elif len(target_crops) == 0:
                                 return empty_plot('Please select crops to compare (max 9)...')
                             elif len(target_crops) > 9:
                                 return empty_plot('More than 9 comparison crops selected...')
                             else:
-                                return get_crop_calculator_comparison(selection_type, selection(), current_crop, target_crops, acres, display_relative, value_type, 'Average')
+                                return get_crop_calculator_comparison(selection_type, selection.get(), current_crop, target_crops, acres, display_relative, value_type, 'Average')
                     
                     with ui.nav_panel('Dry Years'):
                         @render.plot
@@ -992,14 +998,14 @@ with ui.panel_conditional('input.about % 2 === 0'):
                             target_crops = list(input.target_crops.get())
                             acres = input.calc_acreage.get()
 
-                            if selection() == '':
+                            if selection.get() == '':
                                 return empty_plot()
                             elif len(target_crops) == 0:
                                 return empty_plot('Please select crops to compare (max 9)...')
                             elif len(target_crops) > 9:
                                 return empty_plot('More than 9 comparison crops selected...')
                             else:
-                                return get_crop_calculator_comparison(selection_type, selection(), current_crop, target_crops, acres, display_relative, value_type, 'Dry')
+                                return get_crop_calculator_comparison(selection_type, selection.get(), current_crop, target_crops, acres, display_relative, value_type, 'Dry')
 
 
             with ui.nav_panel('Regional Distribution'):
@@ -1007,13 +1013,13 @@ with ui.panel_conditional('input.about % 2 === 0'):
                 def annual_dist_plot():
                     value_type = input.value_type.get()
                     selection_type = input.selection_type.get()
-                    return get_annual_dist(selection_type, selection(), value_type)
+                    return get_annual_dist(selection_type, selection.get(), value_type)
                 
                 @render.plot
                 def annual_total_plot():
                     value_type = input.value_type.get()
                     selection_type = input.selection_type.get()
-                    return get_annual_totals(selection_type, selection(), value_type)
+                    return get_annual_totals(selection_type, selection.get(), value_type)
 
 # About Page
 with ui.panel_conditional('input.about % 2 != 0'):

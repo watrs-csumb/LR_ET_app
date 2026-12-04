@@ -1,8 +1,6 @@
 import pandas as pd
 import geopandas as gpd
 from pathlib import Path
-from matplotlib.cbook import boxplot_stats
-import json
 
 bridge = pd.read_csv('bridge_table.csv')
 # Actual summary based on 2024 LandIQ boundaries, so filter out fields without a crop in LandIQ 2024
@@ -29,6 +27,7 @@ data = pd.read_csv(data_path)
 # data.drop(columns=['value_ft'])
 print('done')
 
+#region Boxplot Stats
 def pct25(series):
     return series.quantile(0.25)
 
@@ -46,6 +45,7 @@ def upper_whisker(series):
     q3 = series.quantile(0.75)
     bound = q3 + (1.5 * (q3 - q1))
     return series[series <= bound].max()
+#endregion
 
 print('merging bridge data')
 data = data.merge(bridge[['OPENET_ID', 'HR_NAME', 'Basin_Subb', 'GSA_ID', 'ACRES']], on='OPENET_ID', how='left')

@@ -8,6 +8,7 @@ INCHES_TO_FEET = 12
 
 print('Starting...')
 
+# Read all shards in one by one to combine into one df
 shards = []
 for i in range(1, SHARD_COUNT + 1):
     shard = pd.read_csv(f'geodata/shards/cal_i08_ensemble_pr_2018_2024_{i}_{SHARD_COUNT}.csv')
@@ -22,14 +23,17 @@ eto_path = Path(__file__).resolve().parent.parent / 'geodata' / 'ca_eto.csv'
 eto = pd.read_csv(eto_path)
 eto['month_date'] = pd.to_datetime(eto['month'])
 
+# Reformatting the date info
 data['month_date'] = pd.to_datetime(data['month'])
 data['water_year'] = data['month_date'].dt.year + (data['month_date'].dt.month >= 10)
 data['year'] = data['month_date'].dt.year
 data['month'] = data['month_date'].dt.month
 
+# Drop fields with no ETo data
 data = data.merge(eto[['OPENET_ID', 'month_date', 'value']].rename(columns={'value': 'eto'}), on=['OPENET_ID', 'month_date'], how='left')
 data = data.dropna(subset=['eto'])
 
+# Fill missing ET data by multiplying the last available EToF by the ETo of the missing ET value
 ensemble_data = data[data['dataset'] == 'ensemble'].copy()
 data = data[data['dataset'] != 'ensemble']
 
@@ -60,7 +64,7 @@ data = data.groupby(['OPENET_ID', 'dataset', 'water_year'], as_index=False).aggr
     value_acre_ft=('value_acre_ft', 'sum')
 )
 
-# Add "net_et" dataset
+# Calculate Net ET
 net_data = data[data['dataset'] == 'ensemble'].reset_index().copy()
 net_data['value_ft'] = net_data['value_ft'] - data[data['dataset'] == 'gridmet_pr'].reset_index()['value_ft']
 net_data['value_acre_ft'] = net_data['value_acre_ft'] - data[data['dataset'] == 'gridmet_pr'].reset_index()['value_acre_ft']
@@ -69,6 +73,3 @@ data = pd.concat([data, net_data])
 
 path = Path(__file__).resolve().parent.parent / 'geodata' / 'data.csv'
 data[['OPENET_ID', 'dataset', 'water_year', 'value_ft', 'value_acre_ft']].to_csv(path, index=False)
-
-# TODO: Pivot table to make more sense
-# TODO: More unit-specific column names
