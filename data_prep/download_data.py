@@ -1,6 +1,8 @@
 import ee
 import os
 from dotenv import load_dotenv
+from pathlib import Path
+import pandas as pd
 
 load_dotenv()
 project_id = os.getenv('PROJECT_ID')
@@ -9,8 +11,12 @@ ee.Authenticate()
 ee.Initialize(project=project_id)
 
 SHAPE_ASSET= f'projects/{project_id}/assets/land_repurposing_app/openet_geodatabase_v2_clipped'
-START_DATE='2017-10-01' # Start water year 2018 
-END_DATE='2024-10-01' # End water year 2024
+
+START_WATER_YEAR = 2018
+END_WATER_YEAR = 2024
+START_DATE=f'{START_WATER_YEAR - 1}-10-01' 
+END_DATE=f'{END_WATER_YEAR}-10-01' 
+
 DRIVE_FOLDER='cal_i08_stats'
 FILENAME='cal_i08_ensemble_pr_2018_2024'
 ID_PROP='OPENET_ID' 
@@ -18,9 +24,21 @@ SHARD_COUNT=250 # Originally 20
 FIELD_ID=None
 
 OPENET_ASSET='projects/openet/assets/ensemble/conus/gridmet/monthly/v2_1'
-OPENET_BAND='et_ensemble_mad'
+
+# Fallow/Idle fields should use mad_min for more accuracy
+OPENET_BAND_AG='et_ensemble_mad'
+OPENET_BAND_FALLOW='et_ensemble_mad_min'
+
 GRIDMET_ASSET='IDAHO_EPSCOR/GRIDMET' 
 GRIDMET_BAND='pr'
+
+bridge_path = Path(__file__).resolve().parent.parent / 'bridge_table.csv'
+bridge = pd.read_csv(bridge_path)
+
+fallow_fields_dict = {}
+for year in range(START_WATER_YEAR, END_WATER_YEAR + 1):
+    fallow_fields_dict[str(year)] = bridge[bridge[f'crop_{year}'] == 'Fallow/Idle']['OPENET_ID'].unique().tolist()
+fallow_fields_ee_dict = ee.Dictionary(fallow_fields_dict)
 
 def month_seq(start,end):
     start_d=ee.Date(start).update(day=1)
@@ -42,6 +60,14 @@ def build_fc_base():
 def get_aoi(fc):
     return fc.geometry().bounds()
 
+def to_water_year(month: ee.Date) -> ee.Number:
+    '''Calculate water year from ee.Date'''
+    year = month.get('year')
+    month = month.get('month')
+
+    water_year = ee.Algorithms.If(month.gte(10), year.add(1), year)
+    return ee.Number(water_year)
+
 def openet_monthly_long(fc):
     months=month_seq(START_DATE,END_DATE)
     aoi=get_aoi(fc)
@@ -51,29 +77,58 @@ def openet_monthly_long(fc):
         d1=d0.advance(1,'month')
         month=d0.format('YYYY-MM')
 
-        ic=(ee.ImageCollection(OPENET_ASSET)
+        water_year = to_water_year(d0).format('%d')
+        fallow_fields = ee.List(fallow_fields_ee_dict.get(water_year))
+
+
+        ic_ag=(ee.ImageCollection(OPENET_ASSET)
             .filterDate(d0,d1)
             .filterBounds(aoi)
-            .select(OPENET_BAND))
+            .select(OPENET_BAND_AG))
+        ic_fallow=(ee.ImageCollection(OPENET_ASSET)
+            .filterDate(d0,d1)
+            .filterBounds(aoi)
+            .select(OPENET_BAND_FALLOW))
 
-        im=ee.Image(ee.Algorithms.If(
-            ic.size().gt(0),
-            ic.mosaic().toFloat(),
+        im_ag=ee.Image(ee.Algorithms.If(
+            ic_ag.size().gt(0),
+            ic_ag.mosaic().toFloat(),
+            ee.Image.constant(-999).toFloat()
+        )).rename('ensemble')
+        im_fallow=ee.Image(ee.Algorithms.If(
+            ic_fallow.size().gt(0),
+            ic_fallow.mosaic().toFloat(),
             ee.Image.constant(-999).toFloat()
         )).rename('ensemble')
 
-        stats=im.reduceRegions(
-            collection=fc,
+        fc_ag = fc.filter(ee.Filter.inList('OPENET_ID', fallow_fields))
+        fc_fallow = fc.filter(ee.Filter.Not(ee.Filter.inList('OPENET_ID', fallow_fields)))
+
+        stats_ag=im_ag.reduceRegions(
+            collection=fc_ag,
+            reducer=ee.Reducer.mean(),
+            scale=30
+        )
+        stats_fallow=im_fallow.reduceRegions(
+            collection=fc_fallow,
             reducer=ee.Reducer.mean(),
             scale=30
         )
 
-        return stats.map(lambda f:make_row(
+        result_ag = stats_ag.map(lambda f:make_row(
             ee.Feature(f).get(ID_PROP),
             'ensemble',
             month,
             ee.Feature(f).get('mean')
         ))
+        result_fallow = stats_fallow.map(lambda f:make_row(
+            ee.Feature(f).get(ID_PROP),
+            'ensemble',
+            month,
+            ee.Feature(f).get('mean')
+        ))
+
+        return result_ag.merge(result_fallow)
 
     return ee.FeatureCollection(months.map(per_month)).flatten()
 

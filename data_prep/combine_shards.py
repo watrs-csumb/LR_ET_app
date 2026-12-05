@@ -8,6 +8,9 @@ INCHES_TO_FEET = 12
 
 print('Starting...')
 
+bridge_path = Path(__file__).resolve().parent.parent / 'bridge_table.csv'
+bridge = pd.read_csv(bridge_path)
+
 # Read all shards in one by one to combine into one df
 shards = []
 for i in range(1, SHARD_COUNT + 1):
@@ -28,6 +31,10 @@ data['month_date'] = pd.to_datetime(data['month'])
 data['water_year'] = data['month_date'].dt.year + (data['month_date'].dt.month >= 10)
 data['year'] = data['month_date'].dt.year
 data['month'] = data['month_date'].dt.month
+
+# Drop all fields that aren't in any regions
+bad_fields = field_points[(field_points['HR_NAME'].isna()) & (field_points['Basin_Subb'].isna()) & (field_points['GSA_ID'].isna())]['OPENET_ID'].values
+data = data[~data['OPENET_ID'].isin(bad_fields)]
 
 # Drop fields with no ETo data
 data = data.merge(eto[['OPENET_ID', 'month_date', 'value']].rename(columns={'value': 'eto'}), on=['OPENET_ID', 'month_date'], how='left')

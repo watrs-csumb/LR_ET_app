@@ -8,6 +8,7 @@ from shapely.geometry import Point
 import textwrap
 from adjustText import adjust_text
 from faicons import icon_svg
+import heapq
 
 from ipyleaflet import GeoJSON, Map
 from shiny import reactive
@@ -370,9 +371,6 @@ def select_crops(selection_type: str, region: str, value: str = 'ET', crop_displ
         Return list of 10 crops based on provided setting in a specified region across water years 2018 - 2024
     '''
     if selection.get() != '':
-        if crop_display_setting == 'custom':
-            return ['custom']
-
         if value == 'ET':
             dataset = 'ensemble'
         elif value == 'PR':
@@ -415,15 +413,33 @@ def select_crops(selection_type: str, region: str, value: str = 'ET', crop_displ
         else:
             return []
 
-        if crop_display_setting == 'most_common':
+        if crop_display_setting == 'most_area':
+            top_10 = []
+            all_crops = selected_region[['crop_2018', 'crop_2019', 'crop_2020', 'crop_2021', 'crop_2022', 'crop_2023', 'crop_2024']].stack().unique()
+            for crop in all_crops:
+                total_acreage = selected_region[(selected_region['crop_2018'] == crop) | 
+                                                (selected_region['crop_2019'] == crop) | 
+                                                (selected_region['crop_2020'] == crop) | 
+                                                (selected_region['crop_2021'] == crop) | 
+                                                (selected_region['crop_2022'] == crop) | 
+                                                (selected_region['crop_2023'] == crop) | 
+                                                (selected_region['crop_2024'] == crop)]['ACRES'].sum()
+                
+                if len(top_10) < 10:
+                    heapq.heappush(top_10, (total_acreage, crop))
+                elif total_acreage > top_10[0][0]:
+                    heapq.heappop(top_10)
+                    heapq.heappush(top_10, (total_acreage, crop))
+
+            top_10 = [entry[1] for entry in top_10]
+            return top_10
+        elif crop_display_setting == 'most_frequent':
             stacked = selected_region[['crop_2018', 'crop_2019', 'crop_2020', 'crop_2021', 'crop_2022', 'crop_2023', 'crop_2024']].stack()
             return list(stacked[stacked.isin(valid_crops)].value_counts().head(10).index.values) 
         elif crop_display_setting == 'most_et':
             return list(summary.sort_values('weighted_mean', ascending=False).head(10)['crop'].values)
         elif crop_display_setting == 'least_et':
             return list(summary.sort_values('weighted_mean', ascending=True).head(10)['crop'].values)
-        elif crop_display_setting == 'mix':
-            return list(summary.sort_values('weighted_mean', ascending=False).head(5)['crop'].values) + list(summary.sort_values('weighted_mean', ascending=True).head(5)['crop'].values)
         else:
             return []
     else:
@@ -825,13 +841,36 @@ with ui.panel_conditional('input.about % 2 === 0'):  # Input button is, for some
                             'crop_display_setting',
                             'Crop Types to Display:',
                             {
-                                'most_common': 'Most Common',
-                                'most_et':     'Highest Mean',
-                                'least_et':    'Lowest Mean',
-                                'mix':         'Highest/Lowest Mean'
+                                'most_area':     'Most Coverage',
+                                'most_frequent': 'Most Frequent',
+                                'most_et':       'Highest Mean',
+                                'least_et':      'Lowest Mean',
                             },
-                            selected='most_common'
+                            selected='most_area'
                         )
+
+                        ui.br()
+
+                        @render.text
+                        def selection_details():
+                            value_type = input.value_type.get()
+
+                            return textwrap.dedent(f'''\
+                                Most Coverage: 
+                                Select crops that have the highest acreage...
+
+                                
+                                Most Frequent: 
+                                Select crops that are grown in the highest number of fields.
+
+                                
+                                Highest Mean: 
+                                Select crops with the highest weighted average {value_type} over all years.
+
+                                
+                                Lowest Mean: 
+                                Select crops with the lowest weighted average {value_type} over all years.
+                            ''')
                     
                     with ui.card(height=798.5, full_screen=True):
                         @render.plot
@@ -848,10 +887,39 @@ with ui.panel_conditional('input.about % 2 === 0'):  # Input button is, for some
                 with ui.card():
                     with ui.layout_columns(col_widths=[6, 6]):
                         with ui.h6():
-                            'Region (selected from map):'
+                            @render.text
+                            def calc_region_type_display():
+                                selection_type = input.selection_type.get()
+                                                                
+                                if selection.get() != '':
+                                    if selection_type == 'i03':
+                                        return 'Hydrologic Region:'
+                                    elif selection_type == 'i08':
+                                        return 'Subbasin:'
+                                    elif selection_type == 'gsa':
+                                        return 'GSA:'
+                                else:
+                                    return 'Region:'
+
                             @render.text
                             def calc_region_display():
-                                return f'{selection.get()}'
+                                selection_type = input.selection_type.get()
+                                
+                                if selection.get() != '':
+                                    if selection_type == 'i03':
+                                        return selection.get()
+                                    elif selection_type == 'i08':
+                                        return selection.get().split(' - ')[-1]
+                                    elif selection_type == 'gsa':
+                                        return f'GSA:\n{selection.get()}'
+                                else:
+                                    if selection_type == 'i03':
+                                        return f'Hydrologic Region:\n'
+                                    elif selection_type == 'i08':
+                                        return f'Subbasin:\n'
+                                    elif selection_type == 'gsa':
+                                        return f'GSA:\n'
+                                return ''
 
                         ui.input_numeric(
                             'calc_acreage',
@@ -1012,19 +1080,19 @@ with ui.panel_conditional('input.about % 2 === 0'):  # Input button is, for some
                             else:
                                 return get_crop_calculator_comparison(selection_type, selection.get(), current_crop, target_crops, acres, display_relative, value_type, 'Dry')
 
-
-            with ui.nav_panel('Regional Distribution'):
-                @render.plot
-                def annual_dist_plot():
-                    value_type = input.value_type.get()
-                    selection_type = input.selection_type.get()
-                    return get_annual_dist(selection_type, selection.get(), value_type)
+            # NOTE: This feels a bit disconnected from the rest of the app. Disabled until I decide to workshop or remove it
+            # with ui.nav_panel('Regional Distribution'):
+            #     @render.plot
+            #     def annual_dist_plot():
+            #         value_type = input.value_type.get()
+            #         selection_type = input.selection_type.get()
+            #         return get_annual_dist(selection_type, selection.get(), value_type)
                 
-                @render.plot
-                def annual_total_plot():
-                    value_type = input.value_type.get()
-                    selection_type = input.selection_type.get()
-                    return get_annual_totals(selection_type, selection.get(), value_type)
+            #     @render.plot
+            #     def annual_total_plot():
+            #         value_type = input.value_type.get()
+            #         selection_type = input.selection_type.get()
+            #         return get_annual_totals(selection_type, selection.get(), value_type)
 
 # About Page
 with ui.panel_conditional('input.about % 2 != 0'):
