@@ -366,7 +366,7 @@ def get_avg(selection_type: str, region: str, value: str = 'ET'):
         # Average across years
         return summary[summary['dataset'] == dataset]['weighted_mean'].mean()
 
-def select_crops(selection_type: str, region: str, value: str = 'ET', crop_display_setting: str = 'most_common') -> list[str]:
+def select_crops(selection_type: str, region: str, value: str = 'ET', crop_display_setting: str = 'most_area') -> list[str]:
     '''
         Return list of 10 crops based on provided setting in a specified region across water years 2018 - 2024
     '''
@@ -417,19 +417,15 @@ def select_crops(selection_type: str, region: str, value: str = 'ET', crop_displ
             top_10 = []
             all_crops = selected_region[['crop_2018', 'crop_2019', 'crop_2020', 'crop_2021', 'crop_2022', 'crop_2023', 'crop_2024']].stack().unique()
             for crop in all_crops:
-                total_acreage = selected_region[(selected_region['crop_2018'] == crop) | 
-                                                (selected_region['crop_2019'] == crop) | 
-                                                (selected_region['crop_2020'] == crop) | 
-                                                (selected_region['crop_2021'] == crop) | 
-                                                (selected_region['crop_2022'] == crop) | 
-                                                (selected_region['crop_2023'] == crop) | 
-                                                (selected_region['crop_2024'] == crop)]['ACRES'].sum()
+                for water_year in range(2018, 2025):
+                    total_acreage += selected_region[selected_region[f'crop_{water_year}'] == crop]['ACRES'].sum()
+                avg_total_acreage = total_acreage / 7
                 
                 if len(top_10) < 10:
-                    heapq.heappush(top_10, (total_acreage, crop))
-                elif total_acreage > top_10[0][0]:
+                    heapq.heappush(top_10, (avg_total_acreage, crop))
+                elif avg_total_acreage > top_10[0][0]:
                     heapq.heappop(top_10)
-                    heapq.heappush(top_10, (total_acreage, crop))
+                    heapq.heappush(top_10, (avg_total_acreage, crop))
 
             top_10 = [entry[1] for entry in top_10]
             return top_10
@@ -851,26 +847,24 @@ with ui.panel_conditional('input.about % 2 === 0'):  # Input button is, for some
 
                         ui.br()
 
-                        @render.text
-                        def selection_details():
-                            value_type = input.value_type.get()
+                        with ui.div(style='white-space: pre-wrap;'):
+                            @render.text
+                            def selection_details():
+                                value_type = input.value_type.get()
 
-                            return textwrap.dedent(f'''\
-                                Most Coverage: 
-                                Select crops that have the highest acreage...
+                                return textwrap.dedent(f'''\
+                                    Most Coverage: 
+                                    Select crops that have the highest average acreage in the region over all years.
 
-                                
-                                Most Frequent: 
-                                Select crops that are grown in the highest number of fields.
+                                    Most Frequent: 
+                                    Select crops that are grown in the highest number of fields.
 
-                                
-                                Highest Mean: 
-                                Select crops with the highest weighted average {value_type} over all years.
-
-                                
-                                Lowest Mean: 
-                                Select crops with the lowest weighted average {value_type} over all years.
-                            ''')
+                                    Highest Mean: 
+                                    Select crops with the highest weighted average {value_type} over all years.
+                                    
+                                    Lowest Mean: 
+                                    Select crops with the lowest weighted average {value_type} over all years.
+                                ''')
                     
                     with ui.card(height=798.5, full_screen=True):
                         @render.plot
@@ -1101,6 +1095,21 @@ with ui.panel_conditional('input.about % 2 != 0'):
             'About This Application'
 
         with ui.accordion(open=False):
+            with ui.accordion_panel(ui.h4('Features'), value='features', style='white-space: pre-wrap;'):
+                textwrap.dedent('''\
+                    Region selection
+                    Region type selection
+                    Value type selection
+                    Regional crop data
+                    Water savings calculator
+                ''')
+
+            with ui.accordion_panel(ui.h4('Common Use Cases'), value='common_use_cases', style='white-space: pre-wrap;'):
+                textwrap.dedent('''\
+                    Farmer
+                    Water Manager
+                ''')
+
             with ui.accordion_panel(ui.h4('Background'), value='background', style='white-space: pre-wrap;'):
                 textwrap.dedent('''\
                     The Sustainable Groundwater Management Act (SGMA), enacted in 2014, requires Groundwater Sustainability Agencies (GSAs) across California to develop and implement Groundwater Sustainability Plans that bring overdrafted basins into balance by 2040. To support achieving sustainability, the California Department of Conservation created the Multibenefit Land Repurposing Program to strategically reduce reliance on groundwater. As farmers, communities, and GSAs evaluate land-repurposing and other strategies for balancing groundwater resources, accessible information on crop water consumptive use is needed to identify best land use alternatives that meet local water constraints.
